@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from typing import Any, Dict, List
 
-from . import crawler_bridge, env, upstream_bridge, websearch
+from . import crawler_bridge, env, upstream_bridge, websearch, wechat_rss, wechat_tikhub
 from .version import DISPLAY_VERSION
 
 INSTALL_PLAYWRIGHT = "python -m pip install playwright && python -m playwright install chromium"
@@ -133,15 +133,43 @@ def build_report(config: Dict[str, Any], probe_browser: bool = False) -> Dict[st
         ))
 
     # 微信 -------------------------------------------------------------
+    paid = wechat_tikhub.enabled(config)
+    if paid and config.get("TIKHUB_API_KEY"):
+        paths = ["TikHub 文章搜索已启用，诊断不发起计费请求"]
+    elif paid:
+        paths = ["微信 TikHub 已启用但缺少 TIKHUB_API_KEY"]
+    else:
+        paths = ["微信 TikHub 付费搜索未启用"]
+    rss_items = []
+    rss_warning = False
+    try:
+        feeds = wechat_rss.configured_feeds(config)
+        if feeds:
+            rss_items, warnings = wechat_rss.collect(feeds)
+            paths.append(wechat_rss.coverage(rss_items, feeds))
+            paths.extend(warnings)
+            rss_warning = bool(warnings or not rss_items)
+        else:
+            paths.append("微信 RSS 已关闭")
+    except ValueError as exc:
+        rss_warning = True
+        paths.append(str(exc))
     sogou_ok, reason = env.probe_wechat_status()
+    paths.append(reason)
     if not sogou_ok:
-        reason += "。实际查询会尝试公开搜索兜底，本次未验证该路径"
+        paths.append("实际查询会尝试公开搜索兜底，本次未验证该路径")
     if config.get("_LEGACY_WECHAT_KEY") or config.get("WECHAT_API_KEY"):
-        reason += "。已忽略 WECHAT_API_KEY，极速数据仅支持公众号账号搜索"
+        paths.append("已忽略 WECHAT_API_KEY，极速数据仅支持公众号账号搜索")
+    fix = ""
+    if paid and not config.get("TIKHUB_API_KEY"):
+        fix = "已启用计费查询，请配置 TIKHUB_API_KEY 或关闭微信 TikHub"
+    elif rss_warning:
+        fix = "检查 WECHAT_RSS_FEEDS，运行 --sync-wechat-rss 刷新订阅"
+    elif not sogou_ok:
+        fix = "可在浏览器中手动检索其他公众号"
     records.append(_record(
-        "wechat", "微信公众号", "ok" if sogou_ok else "warn",
-        sogou_ok, reason,
-        "" if sogou_ok else "稍后重试，或在浏览器中手动检索公众号文章",
+        "wechat", "微信公众号", "warn" if fix else "ok",
+        sogou_ok or bool(rss_items), "。".join(paths), fix,
     ))
 
     # 百度 -------------------------------------------------------------

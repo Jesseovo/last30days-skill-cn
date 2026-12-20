@@ -80,7 +80,7 @@ if [[ -n "$(value_of XIAOHONGSHU_API_BASE)" ]] || logged_in xiaohongshu; then RE
 if [[ -n "$(value_of ZHIHU_COOKIE)" ]] || logged_in zhihu; then READY+=("知乎"); else MISSING+=("知乎"); fi
 if [[ -n "$(value_of TIKHUB_API_KEY)$(value_of DOUYIN_API_KEY)" ]] || logged_in douyin; then READY+=("抖音"); else MISSING+=("抖音"); fi
 
-echo "last30days-cn v4：B站、今日头条、百度与全网热榜（--hot）开箱可用。微信公众号依赖搜狗和公开搜索，覆盖有限。"
+echo "last30days-cn v4：B站、今日头条、百度与全网热榜（--hot）开箱可用。微信公众号默认查 RSS 订阅库和公开搜索，TikHub 须单独启用。"
 if [[ ${#READY[@]} -gt 0 ]]; then
   echo "  已登录/已配置：${READY[*]}"
 fi

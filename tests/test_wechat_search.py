@@ -17,6 +17,12 @@ CARD = '<ul class="news-list"><li><h3><a href="/link?url=abc">AI 与验证码</a
 START, END = "2026-12-13", "2026-12-20"
 
 
+@pytest.fixture(autouse=True)
+def public_search_only(monkeypatch):
+    """Exercise the public tier without making live RSS requests."""
+    monkeypatch.setattr(wechat.wechat_rss, "DEFAULT_FEEDS", ())
+
+
 def _report():
     ctx = pipeline.RunContext("AI", "AI", START, END)
     raw = pipeline.run_sources(ctx, ["wechat"], log=False)

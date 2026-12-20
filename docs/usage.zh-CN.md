@@ -143,16 +143,36 @@ python scripts/last30days.py "Claude Code" --search x,youtube                   
 | 📺 B站 | WBI 签名搜索 → 备用接口 → 浏览器 | ✅ 完整可用 | `BILIBILI_COOKIE` |
 | 💬 知乎 | Cookie 搜索 → 登录态浏览器 | 热榜匹配 + 公开搜索 | `login zhihu`、`ZHIHU_COOKIE` |
 | 🎵 抖音 | TikHub API → 登录态浏览器 | 热榜匹配 + 公开搜索 | `login douyin`、`TIKHUB_API_KEY` |
-| 💚 微信公众号 | 搜狗微信 → `site:mp.weixin.qq.com` 公开搜索 | 搜狗可能返回空响应或要求验证，公开搜索覆盖有限 | — |
+| 💚 微信公众号 | 可选 TikHub 文章检索 → RSS 订阅库 → 搜狗与公开搜索 | 默认 5 个科技号，公开搜索覆盖有限 | `WECHAT_RSS_FEEDS`、`--wechat-tikhub` |
 | 🔵 百度 | 千帆 AI 搜索 API → 网页搜索 | 网页搜索 + 公开搜索 | `BAIDU_API_KEY` |
 | 📰 今日头条 | 资讯搜索 + 热榜 | ✅ 完整可用 | — |
 | 🌏 海外（可选） | Hacker News / GitHub / Reddit；上游桥接 X / YouTube / TikTok | — | `--global`、`GITHUB_TOKEN` |
 
-旧配置中的 `WECHAT_API_KEY` 已停用。[极速数据的微信接口](https://www.jisuapi.com/api/weixin/)只检索公众号账号，不提供文章检索。无需购买或续费。用 `--diagnose` 检查搜狗微信。若搜狗异常且公开搜索没有可验证的文章链接，报告会显示搜索失败，无法据此判断近期是否有文章。
-
 「公开搜索」指通过搜索引擎查找该平台的公开页面，只能拿到链接和摘要，**没有可靠的互动数据和精确日期**。报告会把这类结果单独标出。
 
 ---
+
+## 微信公众号文章
+
+```bash
+python scripts/last30days.py "人工智能" --search wechat --days 7
+python scripts/last30days.py --sync-wechat-rss
+python scripts/last30days.py --diagnose
+```
+
+**默认免费。** 先搜索 [Wechat2RSS 公开目录](https://wechat2rss.xlab.app/list/all)中的机器之心、量子位、新智元、极客公园、PaperWeekly。匹配标题和订阅源提供的文本。没有符合时间范围的相关结果时，继续尝试搜狗微信及 `site:mp.weixin.qq.com`。JSON 每条记录的 `source` 标记路径，`source_status.wechat.notes` 显示实际覆盖范围和失败原因。订阅可用时，微信原文页仍可能要求人工验证。
+
+**积累历史。** 首次同步只能获取订阅源当前列出的文章。进入 RSS 检索时，超过 6 小时的订阅会更新。每次成功同步按北京时间保留最近 30 个自然日的标题、原文链接、日期和每篇最多 24,000 个字符的可检索文本。报告只展示短摘要。文件在缓存目录的 `wechat-rss/` 下。单个源更新失败时，仍会查询本地有效记录并标注原因。可定期运行 `--sync-wechat-rss`，不会自动安装后台任务。部分同步失败时命令返回非零退出码。
+
+**替换订阅。** 在环境或配置文件中填写 `WECHAT_RSS_FEEDS=名称|https://example.org/a.xml,名称二|https://example.org/b.xml`。仅接收含微信文章链接和日期的 RSS 或 Atom 条目。填 `off` 可关闭。此设置与热榜的 `LAST30DAYS_HOT_FEEDS` 独立。报告缓存默认 24 小时，同步后可用 `--refresh` 重新查询。`--no-cache` 跳过报告和订阅库的读写，只查当前在线数据。
+
+**可选付费搜索。** 配置 `TIKHUB_API_KEY` 后，单次查询可运行以下命令。
+
+```bash
+python scripts/last30days.py "考研英语" --search wechat --wechat-tikhub
+```
+
+持续启用需在进程环境或全局 `~/.config/last30days-cn/.env` 中设置 `WECHAT_TIKHUB_ENABLED=1`。仅有抖音使用的 Key 或仅在项目文件中打开开关，都不会触发微信计费。启用后优先请求 [TikHub 搜一搜 V2](https://tikhub.apifox.cn/472974860e0) 的文章类别，每次未命中报告缓存时最多 1 页，`--deep` 最多 2 页。按页计费，不自动重试。结果缺少日期或请求失败时，继续查免费来源。诊断和订阅同步均不调用付费接口。旧版 `WECHAT_API_KEY` 已停用，[极速数据](https://www.jisuapi.com/api/weixin/)只检索公众号账号。
 
 ## 配置
 

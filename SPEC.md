@@ -11,8 +11,9 @@
 3. 去掉主题词后做跨源关联（`cross_refs`）与跨平台聚类（`clusters`）。
 4. 输出 `compact` / `md` / `json` / `html` / `context`，并写入 `report.md`、`report.json`、`report.html`、`last30days.context.md`。
 
-另有两个独立模式：
+另有以下独立模式
 
+- **公众号订阅同步** `--sync-wechat-rss`（`lib/wechat_rss.py`）按源更新本地 30 天订阅库，不调用付费接口。
 - **全网热榜** `--hot`（`lib/trending.py`）：抓取各平台热榜，按显著词合并跨平台热点。
 - **登录** `login <平台>`（`lib/crawler_bridge.py`）：保存浏览器登录态。
 
@@ -54,7 +55,7 @@
 | `bilibili.py` | WBI 签名 `/x/web-interface/wbi/search/type`（buvid3、时间窗）→ 旧版接口 → 浏览器 | 412/-412/-352 视为风控 |
 | `zhihu.py` | search_v3（仅在有 Cookie 时）→ 浏览器拦截 search_v3 → 热榜匹配 → 公开搜索 | |
 | `douyin.py` | TikHub → 浏览器拦截搜索 XHR → 热榜匹配 → 公开搜索 | |
-| `wechat.py` | 搜狗微信 `news-list` → `site:mp.weixin.qq.com` | 空响应、验证页或解析失败且兜底无链接时报告错误 |
+| `wechat.py` | 可选 TikHub 搜一搜 V2 → 本地 RSS 订阅库 → 搜狗微信与 `site:mp.weixin.qq.com` | 按日期、相关性及原文链接校验。逐条记录 `source`，来源覆盖及降级原因写入 `source_status.wechat.notes` |
 | `baidu.py` | 千帆 AI 搜索 `web_search` → 百度网页（`mu`、站点、日期）→ 多引擎搜索 | 跳过 `result-op` 卡片与广告 |
 | `toutiao.py` | `so.toutiao.com` 服务端渲染的 JSON 卡片 → 热榜匹配 → 公开搜索 | 遇到空页面壳会重试 |
 | `hackernews.py` | Algolia 搜索（时间窗） | 需要英文检索词 |
@@ -97,6 +98,8 @@ python3 scripts/last30days.py setup
 python3 scripts/last30days.py --version
 ```
 
+微信文章的 RSS 请求并发上限为 5，订阅库的刷新间隔为 6 小时。付费搜索须有 `TIKHUB_API_KEY`，并传入 `--wechat-tikhub` 或在全局配置或进程环境设置 `WECHAT_TIKHUB_ENABLED=1`。TikHub 仅请求文章，单页超时 30 秒，不自动重试。深度模式最多请求两页，翻页使用服务端游标。
+
 超时档位见 `pipeline.TIMEOUT_PROFILES`。启用 `upstream` 时，全局超时会自动延长。
 
 ---
@@ -116,6 +119,7 @@ python3 scripts/last30days.py --version
 
 ## 配置（摘要）
 
+- 微信 RSS 支持 `WECHAT_RSS_FEEDS=名称|URL,名称|URL`，填 `off` 关闭。没有自定义列表时采用五个公开科技订阅源。索引存放在缓存根目录下的 `wechat-rss/`，每次同步按北京时间保留最近 30 个自然日。报告缓存区分微信付费开关和订阅配置。
 - 全局 `~/.config/last30days-cn/.env`，项目级 `.claude/last30days-cn.env`，目录可用 `LAST30DAYS_CN_CONFIG_DIR` 覆盖。
 - 密钥类：`WEIBO_COOKIE`、`ZHIHU_COOKIE`、`BILIBILI_COOKIE`、`TIKHUB_API_KEY`/`DOUYIN_API_KEY`、`BAIDU_API_KEY`、`WEIBO_ACCESS_TOKEN`、`XIAOHONGSHU_API_BASE`、`GITHUB_TOKEN`（只读入配置，不写入进程环境）。
 - 运行开关（写在 .env 中也会生效）：`LAST30DAYS_DEFAULT_SEARCH`、`INCLUDE_SOURCES`、`EXCLUDE_SOURCES`、`LAST30DAYS_DISABLE_BROWSER`、`LAST30DAYS_BROWSER_PATH`、`LAST30DAYS_BROWSER_CHANNEL`、`LAST30DAYS_BROWSER_CONCURRENCY`、`LAST30DAYS_WEBSEARCH_ENGINES`、`LAST30DAYS_USER_AGENT`、`LAST30DAYS_OUTPUT_DIR`、`LAST30DAYS_CACHE_DIR`、`LAST30DAYS_UPSTREAM`、`LAST30DAYS_UPSTREAM_PYTHON`、`LAST30DAYS_UPSTREAM_SEARCH`、`LAST30DAYS_HOT_SOURCES`、`LAST30DAYS_HOT_FEEDS`。

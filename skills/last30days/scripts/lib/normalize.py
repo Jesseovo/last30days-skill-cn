@@ -241,6 +241,7 @@ def normalize_wechat_items(
                 url=item.get("url", ""),
                 source_name=item.get("source_name", ""),
                 wechat_id=item.get("wechat_id"),
+                source=item.get("source", ""),
                 date=date_str,
                 date_confidence=date_confidence,
                 relevance=item.get("relevance", 0.5),

@@ -2,10 +2,10 @@
 
 Author: Jesse (https://github.com/Jesseovo)
 
-搜狗微信优先，公开搜索只接收公众号文章链接。只有明确的无结果页才表示
-搜索成功且没有命中。空响应、验证页和无法解析的页面均须保留具体原因。
+按需尝试 TikHub 文章搜索、微信 RSS 订阅库、搜狗及公开网页搜索。
 """
 
+import hashlib
 import html as html_lib
 import re
 import sys
@@ -13,14 +13,22 @@ import time
 import urllib.parse
 from typing import Any, Dict, List, Optional
 
-from . import dates, http, relevance, websearch
+from . import dates, http, relevance, websearch, wechat_rss, wechat_tikhub
+from .wechat_article import ARTICLE_URL_PATTERN, article_url, clean as _clean, identity, short_chinese_topic
 
 SOGOU_BASE = "https://weixin.sogou.com"
 _NO_MATCH = re.compile(
     r"(?:没有找到|未找到|没有搜到|未搜到|暂无|没有)(?:与.{0,150}?)?相关的?"
     r"(?:搜索结果|结果|(?:微信)?(?:公众号)?文章)"
 )
-ARTICLE_URL_PATTERN = r"^https?://mp\.weixin\.qq\.com/s(?:/|\?)\S+"
+
+
+def cache_variant(config: Dict[str, Any]) -> str:
+    """No credentials in report keys. Distinguish paid, free and custom feed results."""
+    feeds = config.get("WECHAT_RSS_FEEDS") or "default"
+    paid = wechat_tikhub.enabled(config)
+    key_present = bool(config.get("TIKHUB_API_KEY")) if paid else False
+    return f"wechat-v2-{paid}-{key_present}-{hashlib.sha256(feeds.encode()).hexdigest()[:16]}"
 
 
 def search_wechat(
@@ -29,24 +37,85 @@ def search_wechat(
     to_date: str,
     depth: str = "default",
     api_key: Optional[str] = None,
+    *,
+    config: Optional[Dict[str, Any]] = None,
+    refresh: bool = False,
+    no_cache: bool = False,
+    notes: Optional[List[str]] = None,
 ) -> List[Dict[str, Any]]:
-    """搜索微信公众号文章。
-
-    Args:
-        topic: 搜索关键词
-        from_date: 起始日期
-        to_date: 结束日期
-        depth: 搜索深度
-        api_key: 仅兼容旧调用。极速数据只检索账号，文章搜索忽略此参数。
-
-    Returns:
-        微信公众号文章列表
-    """
+    """Search articles. The retired account-search api_key is ignored."""
+    config = config or {}
+    if notes is None:
+        notes = []
     limit_map = {"quick": 8, "default": 15, "deep": 30}
     limit = limit_map.get(depth, 15)
     pages = {"quick": 1, "default": 1, "deep": 2}.get(depth, 1)
 
-    items: List[Dict[str, Any]] = []
+    items = []
+    if wechat_tikhub.enabled(config):
+        try:
+            paid = wechat_tikhub.search(topic, config.get("TIKHUB_API_KEY"), from_date, to_date, pages, notes)
+            items.extend(row for row in paid if _matches(topic, row))
+            if not items:
+                notes.append("TikHub 未返回符合时间范围及关键词的文章")
+            elif not any(row["date"] for row in items):
+                notes.append("TikHub 结果缺少可确认的发布日期，继续检索")
+        except http.HTTPError as exc:
+            notes.append(str(exc))
+
+    if not any(row["date"] for row in items):
+        try:
+            feeds = wechat_rss.configured_feeds(config)
+            if feeds:
+                archive, warnings = wechat_rss.collect(feeds, refresh=refresh, no_cache=no_cache)
+                notes.extend(warnings)
+                notes.append(wechat_rss.coverage(archive, feeds))
+                items.extend(wechat_rss.search(archive, topic, from_date, to_date))
+        except ValueError as exc:
+            notes.append(str(exc))
+
+    if not any(row["date"] for row in items):
+        try:
+            items.extend(_public_search(topic, from_date, to_date, pages, limit, notes))
+        except http.HTTPError as exc:
+            if not items:
+                raise
+            notes.append(str(exc))
+
+    unique = {}
+    for item in items:
+        key = identity(item["url"])
+        if key in unique and (unique[key].get("date") or not item.get("date")):
+            continue
+        item["relevance"] = _relevance(topic, item)
+        account = item.get("source_name") or "公众号"
+        item["why_relevant"] = f"微信公众号（{account}）：{item['title'][:50]}"
+        unique[key] = item
+
+    def rank(item):
+        date = item.get("date")
+        quality = 2 if date and from_date <= date <= to_date else (0 if date else 1)
+        return quality, item["relevance"], date or ""
+
+    scored = sorted(unique.values(), key=rank, reverse=True)[:limit]
+    for i, item in enumerate(scored, start=1):
+        item["id"] = f"WX{i}"
+    return scored
+
+
+def _relevance(topic, item):
+    return relevance.token_overlap_relevance(topic, f"{item['title']} {item.get('snippet', '')}")
+
+
+def _matches(topic, item):
+    if not item.get("date") and short_chinese_topic(topic):
+        # A snippet mentioning 医学考研 and 英语四六级 is weak evidence for 考研英语.
+        return topic in re.sub(r"\s+", "", item["title"] + " " + item.get("snippet", ""))
+    return _relevance(topic, item) >= 0.3
+
+
+def _public_search(topic, from_date, to_date, pages, limit, notes):
+    items = []
     failure = ""
     for page in range(1, pages + 1):
         try:
@@ -57,47 +126,36 @@ def search_wechat(
             break
         if not page_items:
             break
-        items.extend(page_items)
+        items.extend(row for row in page_items if _matches(topic, row))
         if page < pages:
             time.sleep(1.5)
 
-    if not items:
+    if not any(not i["date"] or from_date <= i["date"] <= to_date for i in items):
         fallback = websearch.site_search(
             "mp.weixin.qq.com", topic, limit=limit, url_pattern=ARTICLE_URL_PATTERN, label="微信"
         )
+        accepted = 0
         for result in fallback:
-            items.append({
-                "title": result.title,
-                "snippet": result.snippet,
-                "url": result.url,
-                "source_name": "",
-                "wechat_id": "",
-                "date": result.date,
+            url = article_url(result.url)
+            item = {
+                "title": result.title, "snippet": result.snippet, "url": url,
+                "source_name": "", "wechat_id": "", "date": result.date,
                 "date_confidence": "med" if result.date else "low",
-                "engagement": {},
-                "source": f"site-search:{result.engine}",
-            })
-        if fallback:
-            sys.stderr.write(f"[微信] 公开搜索兜底获取 {len(fallback)} 条公众号文章链接。\n")
+                "engagement": {}, "source": f"site-search:{result.engine}",
+            }
+            if url and _matches(topic, item):
+                items.append(item)
+                accepted += 1
+        if accepted:
+            sys.stderr.write(f"[微信] 公开搜索兜底获取 {accepted} 条公众号文章链接。\n")
+        if len(fallback) > accepted:
+            notes.append(f"公开搜索有 {len(fallback) - accepted} 条链接未通过文章地址或关键词校验")
 
-    if not items and failure:
-        raise http.HTTPError(f"微信公众号搜索失败，{failure}。{websearch.describe_failure('微信')}。请稍后重试。")
-
-    scored = []
-    for item in items:
-        title = item.get("title", "")
-        snippet = item.get("snippet", "")
-        rel = relevance.token_overlap_relevance(topic, f"{title} {snippet}")
-        item["relevance"] = rel
-        account = item.get("source_name") or "公众号"
-        item["why_relevant"] = f"微信公众号（{account}）：{title[:50]}"
-        scored.append(item)
-
-    scored.sort(key=lambda x: x.get("relevance", 0), reverse=True)
-    scored = scored[:limit]
-    for i, item in enumerate(scored):
-        item["id"] = f"WX{i+1}"
-    return scored
+    if failure:
+        if not items:
+            raise http.HTTPError(f"微信公众号搜索失败，{failure}。{websearch.describe_failure('微信')}。请稍后重试。")
+        notes.append(failure)
+    return items
 
 
 def _search_via_sogou(topic: str, page: int = 1, timeout: int = 15) -> List[Dict[str, Any]]:
@@ -162,7 +220,7 @@ def parse_sogou_html(body: str) -> List[Dict[str, Any]]:
         if href.startswith(SOGOU_BASE + "/link?"):
             if not urllib.parse.parse_qs(href.partition("?")[2]).get("url"):
                 continue
-        elif not re.match(ARTICLE_URL_PATTERN, href):
+        elif not article_url(href):
             continue
         title = _clean(title_match.group(2))
         if not title:
@@ -184,10 +242,3 @@ def parse_sogou_html(body: str) -> List[Dict[str, Any]]:
             "source": "sogou",
         })
     return items
-
-
-def _clean(text: str) -> str:
-    text = re.sub(r"<!--.*?-->", "", text or "", flags=re.S)
-    text = re.sub(r"<[^>]+>", "", text)
-    text = html_lib.unescape(text)
-    return re.sub(r"\s+", " ", text).strip()

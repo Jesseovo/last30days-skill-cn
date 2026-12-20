@@ -366,6 +366,8 @@ def render_source_status(report: schema.Report, source_info: dict = None) -> str
             lines.append(f"  ⚠️ {label}: 0 条（原始 {status['raw_count']} 条，经时间窗和相关性筛选后未保留）{_via_text(status)}")
         else:
             lines.append(f"  ⚠️ {label}: 0 条（未检索到匹配结果）")
+        for note in status.get("notes", []):
+            lines.append(f"    - {note}")
     reason = source_info.get("baidu_skip_reason") or source_info.get("web_skip_reason")
     if reason:
         lines.append(f"  ⚡ 百度: {reason}")
@@ -387,7 +389,10 @@ def render_context_snippet(report: schema.Report) -> str:
     for sid in sources.SOURCES:
         for item in _items(report, sid)[:5]:
             text = _plain_text(item)
-            all_items.append((item.score, sources.label(sid), (text[:50] + "...") if len(text) > 50 else text, item.url))
+            label = sources.label(sid)
+            if sid == "wechat" and not item.date:
+                label += "，日期未知"
+            all_items.append((item.score, label, (text[:50] + "...") if len(text) > 50 else text, item.url))
     all_items.sort(key=lambda x: -x[0])
     for _score, label, text, url in all_items[:8]:
         lines.append(f"- [{label}] {text} — {url}")
@@ -396,6 +401,10 @@ def render_context_snippet(report: schema.Report) -> str:
         lines.extend(["", "## 跨平台热点", ""])
         for c in clusters[:5]:
             lines.append(f"- {c.get('representative_title', '')}（{'、'.join(c.get('sources', []))}）")
+    wechat_notes = report.source_status.get("wechat", {}).get("notes") or []
+    if wechat_notes:
+        lines.extend(["", "## 微信公众号覆盖范围", ""])
+        lines.extend(f"- {note}" for note in wechat_notes)
     lines.extend(["", "## 摘要", "", "*完整报告见 report.md / report.html。*", ""])
     return "\n".join(lines)
 
@@ -647,6 +656,8 @@ def render_html_report(report: schema.Report) -> str:
             note = f'<div class="source-note" title="{escape(str(err), quote=True)}">{escape(short)}</div>'
         elif status.get("via"):
             note = f'<div class="source-note">{escape(", ".join(status["via"].keys()))}</div>'
+        for detail in status.get("notes", []):
+            note += f'<div class="source-note">{escape(detail)}</div>'
         source_cards.append(
             f'<div class="source-card"><div class="source-code">{escape(code)}</div>'
             f'<div class="source-name">{escape(cn)}</div><div class="source-count">{count}</div>'

@@ -49,6 +49,7 @@ CONFIG_KEYS = (
     "ZHIHU_COOKIE",
     "BILIBILI_COOKIE",
     "TIKHUB_API_KEY",
+    "WECHAT_RSS_FEEDS",
     "DOUYIN_API_KEY",
     "BAIDU_API_KEY",
     "BAIDU_SECRET_KEY",
@@ -157,6 +158,11 @@ def get_config() -> Dict[str, Any]:
     config: Dict[str, Any] = {}
     for key in CONFIG_KEYS:
         config[key] = os.environ.get(key) or merged_env.get(key)
+
+    # A checkout's project file must not silently opt a user's paid account in.
+    config["WECHAT_TIKHUB_ENABLED"] = (
+        os.environ.get("WECHAT_TIKHUB_ENABLED") or file_env.get("WECHAT_TIKHUB_ENABLED")
+    )
 
     # Only retain the presence of the retired account-search key for diagnostics.
     if os.environ.get("WECHAT_API_KEY") or merged_env.get("WECHAT_API_KEY"):

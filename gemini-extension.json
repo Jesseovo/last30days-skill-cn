@@ -29,7 +29,7 @@
     },
     {
       "name": "TikHub API Key",
-      "description": "Optional TikHub key for Douyin search.",
+      "description": "Optional TikHub key for Douyin. WeChat article search requires separate opt-in.",
       "envVar": "TIKHUB_API_KEY",
       "sensitive": true
     },
