@@ -143,10 +143,12 @@ python scripts/last30days.py "Claude Code" --search x,youtube                   
 | 📺 B站 | WBI 签名搜索 → 备用接口 → 浏览器 | ✅ 完整可用 | `BILIBILI_COOKIE` |
 | 💬 知乎 | Cookie 搜索 → 登录态浏览器 | 热榜匹配 + 公开搜索 | `login zhihu`、`ZHIHU_COOKIE` |
 | 🎵 抖音 | TikHub API → 登录态浏览器 | 热榜匹配 + 公开搜索 | `login douyin`、`TIKHUB_API_KEY` |
-| 💚 微信公众号 | 极速数据 API → 搜狗微信 | ✅ 搜狗微信可用 | `WECHAT_API_KEY` |
+| 💚 微信公众号 | 搜狗微信 → `site:mp.weixin.qq.com` 公开搜索 | 搜狗可能返回空响应或要求验证，公开搜索覆盖有限 | — |
 | 🔵 百度 | 千帆 AI 搜索 API → 网页搜索 | 网页搜索 + 公开搜索 | `BAIDU_API_KEY` |
 | 📰 今日头条 | 资讯搜索 + 热榜 | ✅ 完整可用 | — |
 | 🌏 海外（可选） | Hacker News / GitHub / Reddit；上游桥接 X / YouTube / TikTok | — | `--global`、`GITHUB_TOKEN` |
+
+旧配置中的 `WECHAT_API_KEY` 已停用。[极速数据的微信接口](https://www.jisuapi.com/api/weixin/)只检索公众号账号，不提供文章检索。无需购买或续费。用 `--diagnose` 检查搜狗微信。若搜狗异常且公开搜索没有可验证的文章链接，报告会显示搜索失败，无法据此判断近期是否有文章。
 
 「公开搜索」指通过搜索引擎查找该平台的公开页面，只能拿到链接和摘要，**没有可靠的互动数据和精确日期**。报告会把这类结果单独标出。
 
@@ -164,7 +166,6 @@ BILIBILI_COOKIE=
 
 # API Key
 TIKHUB_API_KEY=          # 抖音
-WECHAT_API_KEY=          # 微信公众号（极速数据）
 BAIDU_API_KEY=           # 百度千帆「AI 搜索」
 WEIBO_ACCESS_TOKEN=      # 微博开放平台
 XIAOHONGSHU_API_BASE=    # 自部署的 xiaohongshu-mcp，默认自动探测 127.0.0.1:18060

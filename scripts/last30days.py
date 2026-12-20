@@ -157,7 +157,9 @@ def _install_global_timeout(timeout_seconds: int):
 
 def _cache_sources_token(depth: str, search_sources, query_type: str, extra: str = "") -> str:
     source_part = ",".join(sorted(search_sources)) if search_sources else f"auto:{query_type}"
-    return f"v4|{depth}|{source_part}|{extra}"
+    # Old WeChat results may contain account profiles masquerading as articles.
+    version = "v4-wechat-articles" if search_sources and "wechat" in search_sources else "v4"
+    return f"{version}|{depth}|{source_part}|{extra}"
 
 
 def _save_raw_output(args, report: schema.Report) -> None:

@@ -12,7 +12,7 @@ CONFIG_DIR="${LAST30DAYS_CN_CONFIG_DIR:-$HOME/.config/last30days-cn}"
 GLOBAL_ENV="$CONFIG_DIR/.env"
 COOKIE_DIR="$CONFIG_DIR/browser_cookies"
 
-KNOWN_KEYS=" SETUP_COMPLETE WEIBO_ACCESS_TOKEN WEIBO_COOKIE ZHIHU_COOKIE BILIBILI_COOKIE TIKHUB_API_KEY DOUYIN_API_KEY WECHAT_API_KEY BAIDU_API_KEY XIAOHONGSHU_API_BASE GITHUB_TOKEN "
+KNOWN_KEYS=" SETUP_COMPLETE WEIBO_ACCESS_TOKEN WEIBO_COOKIE ZHIHU_COOKIE BILIBILI_COOKIE TIKHUB_API_KEY DOUYIN_API_KEY BAIDU_API_KEY XIAOHONGSHU_API_BASE GITHUB_TOKEN "
 
 check_perms() {
   local file="$1"
@@ -80,7 +80,7 @@ if [[ -n "$(value_of XIAOHONGSHU_API_BASE)" ]] || logged_in xiaohongshu; then RE
 if [[ -n "$(value_of ZHIHU_COOKIE)" ]] || logged_in zhihu; then READY+=("知乎"); else MISSING+=("知乎"); fi
 if [[ -n "$(value_of TIKHUB_API_KEY)$(value_of DOUYIN_API_KEY)" ]] || logged_in douyin; then READY+=("抖音"); else MISSING+=("抖音"); fi
 
-echo "last30days-cn v4：B站、今日头条、微信公众号、百度与全网热榜（--hot）开箱可用。"
+echo "last30days-cn v4：B站、今日头条、百度与全网热榜（--hot）开箱可用。微信公众号依赖搜狗和公开搜索，覆盖有限。"
 if [[ ${#READY[@]} -gt 0 ]]; then
   echo "  已登录/已配置：${READY[*]}"
 fi

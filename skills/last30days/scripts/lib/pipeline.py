@@ -115,7 +115,6 @@ def _search_douyin(ctx: RunContext) -> List[Dict[str, Any]]:
 def _search_wechat(ctx: RunContext) -> List[Dict[str, Any]]:
     return wechat.search_wechat(
         ctx.search_topic, ctx.from_date, ctx.to_date, depth=ctx.depth,
-        api_key=ctx.config.get("WECHAT_API_KEY"),
     )
 
 

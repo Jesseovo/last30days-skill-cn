@@ -23,7 +23,7 @@ def _build(config, **overrides):
         "lib.doctor.env.probe_weibo_hot": True,
         "lib.doctor.env.probe_bilibili": True,
         "lib.doctor.env.probe_zhihu": True,
-        "lib.doctor.env.probe_wechat": True,
+        "lib.doctor.env.probe_wechat_status": (True, "搜狗微信公开搜索可用"),
         "lib.doctor.env.probe_toutiao": True,
         "lib.doctor.env.xiaohongshu_paths": {"mcp": False, "browser": False, "browser_logged_in": False, "site_search": True},
         "lib.doctor.env.discover_xiaohongshu_mcp": None,
@@ -88,3 +88,15 @@ def test_doctor_render_text_mentions_login_and_overseas_sections():
     assert "登录态" in text
     assert "海外源" in text
     assert "公开搜索兜底引擎" in text
+
+
+def test_wechat_legacy_key_cannot_mask_failed_probe():
+    report = _build({"WECHAT_API_KEY": "obsolete-secret"},
+                    **{"lib.doctor.env.probe_wechat_status": (False, "搜狗微信返回空响应（HTTP 200）")})
+    rec = next(s for s in report["sources"] if s["source"] == "wechat")
+    assert rec["status"] == "warn" and rec["available"] is False
+    assert "空响应" in rec["reason"] and "公开搜索兜底" in rec["reason"]
+    assert "仅支持公众号账号搜索" in rec["reason"]
+    assert "WECHAT_API_KEY" not in rec["fix"]
+    assert "obsolete-secret" not in str(doctor.render_json(report))
+    assert "obsolete-secret" not in doctor.render_text(report)

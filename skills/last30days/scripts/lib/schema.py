@@ -281,7 +281,7 @@ class DouyinItem:
 
 @dataclass
 class WechatItem:
-    """Normalized WeChat (微信) public account / article search item."""
+    """Normalized article from a WeChat public account."""
     id: str
     title: str
     snippet: str

@@ -54,7 +54,7 @@
 | `bilibili.py` | WBI 签名 `/x/web-interface/wbi/search/type`（buvid3、时间窗）→ 旧版接口 → 浏览器 | 412/-412/-352 视为风控 |
 | `zhihu.py` | search_v3（仅在有 Cookie 时）→ 浏览器拦截 search_v3 → 热榜匹配 → 公开搜索 | |
 | `douyin.py` | TikHub → 浏览器拦截搜索 XHR → 热榜匹配 → 公开搜索 | |
-| `wechat.py` | 极速数据 API → 搜狗微信 `news-list` → `site:mp.weixin.qq.com` | |
+| `wechat.py` | 搜狗微信 `news-list` → `site:mp.weixin.qq.com` | 空响应、验证页或解析失败且兜底无链接时报告错误 |
 | `baidu.py` | 千帆 AI 搜索 `web_search` → 百度网页（`mu`、站点、日期）→ 多引擎搜索 | 跳过 `result-op` 卡片与广告 |
 | `toutiao.py` | `so.toutiao.com` 服务端渲染的 JSON 卡片 → 热榜匹配 → 公开搜索 | 遇到空页面壳会重试 |
 | `hackernews.py` | Algolia 搜索（时间窗） | 需要英文检索词 |
@@ -117,7 +117,7 @@ python3 scripts/last30days.py --version
 ## 配置（摘要）
 
 - 全局 `~/.config/last30days-cn/.env`，项目级 `.claude/last30days-cn.env`，目录可用 `LAST30DAYS_CN_CONFIG_DIR` 覆盖。
-- 密钥类：`WEIBO_COOKIE`、`ZHIHU_COOKIE`、`BILIBILI_COOKIE`、`TIKHUB_API_KEY`/`DOUYIN_API_KEY`、`WECHAT_API_KEY`、`BAIDU_API_KEY`、`WEIBO_ACCESS_TOKEN`、`XIAOHONGSHU_API_BASE`、`GITHUB_TOKEN`（只读入配置，不写入进程环境）。
+- 密钥类：`WEIBO_COOKIE`、`ZHIHU_COOKIE`、`BILIBILI_COOKIE`、`TIKHUB_API_KEY`/`DOUYIN_API_KEY`、`BAIDU_API_KEY`、`WEIBO_ACCESS_TOKEN`、`XIAOHONGSHU_API_BASE`、`GITHUB_TOKEN`（只读入配置，不写入进程环境）。
 - 运行开关（写在 .env 中也会生效）：`LAST30DAYS_DEFAULT_SEARCH`、`INCLUDE_SOURCES`、`EXCLUDE_SOURCES`、`LAST30DAYS_DISABLE_BROWSER`、`LAST30DAYS_BROWSER_PATH`、`LAST30DAYS_BROWSER_CHANNEL`、`LAST30DAYS_BROWSER_CONCURRENCY`、`LAST30DAYS_WEBSEARCH_ENGINES`、`LAST30DAYS_USER_AGENT`、`LAST30DAYS_OUTPUT_DIR`、`LAST30DAYS_CACHE_DIR`、`LAST30DAYS_UPSTREAM`、`LAST30DAYS_UPSTREAM_PYTHON`、`LAST30DAYS_UPSTREAM_SEARCH`、`LAST30DAYS_HOT_SOURCES`、`LAST30DAYS_HOT_FEEDS`。
 - 浏览器登录态保存在 `~/.config/last30days-cn/browser_cookies/`（`<平台>_cookies.json` 与 `<平台>_login.json`，权限 0600）。
 

@@ -133,15 +133,16 @@ def build_report(config: Dict[str, Any], probe_browser: bool = False) -> Dict[st
         ))
 
     # 微信 -------------------------------------------------------------
-    if config.get("WECHAT_API_KEY"):
-        records.append(_record("wechat", "微信公众号", "ok", True, "已配置 WECHAT_API_KEY"))
-    else:
-        sogou_ok = env.probe_wechat()
-        records.append(_record(
-            "wechat", "微信公众号", "ok" if sogou_ok else "warn", True,
-            "搜狗微信公开搜索可用" if sogou_ok else "搜狗微信探测失败（可能触发反爬）；会尝试公开搜索兜底",
-            "" if sogou_ok else "稍后重试或配置 WECHAT_API_KEY",
-        ))
+    sogou_ok, reason = env.probe_wechat_status()
+    if not sogou_ok:
+        reason += "。实际查询会尝试公开搜索兜底，本次未验证该路径"
+    if config.get("_LEGACY_WECHAT_KEY") or config.get("WECHAT_API_KEY"):
+        reason += "。已忽略 WECHAT_API_KEY，极速数据仅支持公众号账号搜索"
+    records.append(_record(
+        "wechat", "微信公众号", "ok" if sogou_ok else "warn",
+        sogou_ok, reason,
+        "" if sogou_ok else "稍后重试，或在浏览器中手动检索公众号文章",
+    ))
 
     # 百度 -------------------------------------------------------------
     if env.is_baidu_api_available(config):

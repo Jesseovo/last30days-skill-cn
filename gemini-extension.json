@@ -34,12 +34,6 @@
       "sensitive": true
     },
     {
-      "name": "WeChat API Key",
-      "description": "Optional WeChat public-account search API key (jisuapi).",
-      "envVar": "WECHAT_API_KEY",
-      "sensitive": true
-    },
-    {
       "name": "Baidu API Key",
       "description": "Optional Baidu Qianfan AI Search (web_search) Bearer key.",
       "envVar": "BAIDU_API_KEY",

@@ -26,7 +26,6 @@ ENV_TEMPLATE = """# ============================================
 
 # --- API Key ---
 # TIKHUB_API_KEY=          # 抖音（tikhub.io）
-# WECHAT_API_KEY=          # 微信公众号（极速数据 jisuapi）
 # BAIDU_API_KEY=           # 百度千帆「AI 搜索」（Bearer Key）
 # WEIBO_ACCESS_TOKEN=      # 微博开放平台
 # XIAOHONGSHU_API_BASE=    # 自部署 xiaohongshu-mcp，例如 http://127.0.0.1:18060
@@ -59,7 +58,7 @@ def run_auto_setup(config: Dict[str, Any]) -> Dict[str, Any]:
         "bilibili": True,
         "zhihu": bool(config.get("ZHIHU_COOKIE") or (browser and logins["zhihu"])),
         "douyin": bool(config.get("TIKHUB_API_KEY") or config.get("DOUYIN_API_KEY") or (browser and logins["douyin"])),
-        "wechat": True,
+        "wechat": None,  # setup does not probe the public search endpoint
         "baidu_api": env.is_baidu_api_available(config),
         "toutiao": True,
         "browser": browser,
@@ -115,7 +114,7 @@ def get_setup_status_text(results: Dict[str, Any]) -> str:
     rows = [
         ("bilibili", "B站", "免费公开接口（WBI 签名搜索）", ""),
         ("toutiao", "今日头条", "免费公开接口（资讯搜索 + 热榜）", ""),
-        ("wechat", "微信公众号", "搜狗微信公开搜索", ""),
+        ("wechat", "微信公众号", "搜狗微信公开搜索", "尚未探测搜狗微信，可用 --diagnose 检查。公开搜索覆盖有限"),
         ("weibo", "微博", "已登录/已配置", "未登录：只用热搜 + 公开搜索兜底 → login weibo"),
         ("xiaohongshu", "小红书", "已登录/MCP 可用", "未登录：只用公开搜索兜底 → login xiaohongshu"),
         ("zhihu", "知乎", "已登录/已配置 Cookie", "未登录：只用热榜 + 公开搜索兜底 → login zhihu"),

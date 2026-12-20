@@ -114,10 +114,12 @@ python scripts/last30days.py "Claude Code" --search x,youtube                   
 | Bilibili | WBI-signed search → fallback endpoint → browser | ✅ fully works | `BILIBILI_COOKIE` |
 | Zhihu | Cookie search → logged-in browser | Hot-list match + public web search | `login zhihu`, `ZHIHU_COOKIE` |
 | Douyin | TikHub API → logged-in browser | Hot-list match + public web search | `login douyin`, `TIKHUB_API_KEY` |
-| WeChat | jisuapi → Sogou WeChat search | ✅ Sogou works | `WECHAT_API_KEY` |
+| WeChat | Sogou WeChat → public search on `mp.weixin.qq.com` | Sogou may return an empty response or a challenge. Public coverage varies. | — |
 | Baidu | Qianfan AI Search API → web search | Web search + public web search | `BAIDU_API_KEY` |
 | Toutiao | News search + hot board | ✅ fully works | — |
 | Overseas (optional) | Hacker News / GitHub / Reddit; upstream bridge for X / YouTube / TikTok | — | `--global`, `GITHUB_TOKEN` |
+
+The skill ignores the legacy `WECHAT_API_KEY`. [JisuAPI](https://www.jisuapi.com/api/weixin/) searches account profiles only. You can remove the key. Run `--diagnose` to check Sogou. If Sogou fails and public search yields no verified links, the report marks the search as failed. Recent article coverage is then unknown.
 
 "Public web search" finds a platform's public pages through search engines. It yields links and snippets only, **without reliable engagement numbers or exact dates**, and the report marks such results.
 
@@ -132,7 +134,6 @@ WEIBO_COOKIE=              # or: login weibo
 ZHIHU_COOKIE=              # or: login zhihu
 BILIBILI_COOKIE=
 TIKHUB_API_KEY=            # Douyin
-WECHAT_API_KEY=            # WeChat public accounts (jisuapi)
 BAIDU_API_KEY=             # Baidu Qianfan AI Search
 WEIBO_ACCESS_TOKEN=
 XIAOHONGSHU_API_BASE=      # self-hosted xiaohongshu-mcp, auto-detected on 127.0.0.1:18060

@@ -16,7 +16,6 @@ metadata:
         - ZHIHU_COOKIE
         - BILIBILI_COOKIE
         - TIKHUB_API_KEY
-        - WECHAT_API_KEY
         - BAIDU_API_KEY
         - WEIBO_ACCESS_TOKEN
         - XIAOHONGSHU_API_BASE
@@ -158,12 +157,13 @@ WEIBO_COOKIE=          # or: login weibo
 ZHIHU_COOKIE=          # or: login zhihu
 BILIBILI_COOKIE=       # reduces Bilibili 412 risk control
 TIKHUB_API_KEY=        # Douyin
-WECHAT_API_KEY=        # WeChat public accounts (jisuapi)
 BAIDU_API_KEY=         # Baidu Qianfan AI Search (Bearer key)
 XIAOHONGSHU_API_BASE=  # self-hosted xiaohongshu-mcp, auto-detected on 127.0.0.1:18060
 GITHUB_TOKEN=          # higher GitHub search limits
 LAST30DAYS_DISABLE_BROWSER=1
 ```
+
+WeChat article search uses Sogou and public web search. Coverage can be limited. Report failed searches as unavailable and keep articles with unknown dates separate from confirmed recent results.
 
 ## Compliance
 

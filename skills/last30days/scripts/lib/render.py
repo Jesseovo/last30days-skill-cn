@@ -362,8 +362,10 @@ def render_source_status(report: schema.Report, source_info: dict = None) -> str
             lines.append(f"  ⏱️ {label}: 超时 — {error or ''}".rstrip(" —"))
         elif error:
             lines.append(f"  ❌ {label}: {error}")
+        elif status.get("raw_count"):
+            lines.append(f"  ⚠️ {label}: 0 条（原始 {status['raw_count']} 条，经时间窗和相关性筛选后未保留）{_via_text(status)}")
         else:
-            lines.append(f"  ⚠️ {label}: 0 条（检索成功但时间窗内无相关结果）")
+            lines.append(f"  ⚠️ {label}: 0 条（未检索到匹配结果）")
     reason = source_info.get("baidu_skip_reason") or source_info.get("web_skip_reason")
     if reason:
         lines.append(f"  ⚡ 百度: {reason}")

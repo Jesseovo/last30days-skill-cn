@@ -2,11 +2,8 @@
 
 Author: Jesse (https://github.com/Jesseovo)
 
-v4：
-- 修复搜狗微信解析：旧实现把页面上所有 ``<a>`` 链接（"图片"、"知乎"、"医疗"
-  等导航入口）当成文章，日期也按下标错位。现在只解析 ``ul.news-list`` 中的
-  结果卡片（标题 / 摘要 / 公众号 / 发布时间）。
-- 搜狗反爬页会被识别并如实报错，随后尝试 ``site:mp.weixin.qq.com`` 公开搜索兜底。
+搜狗微信优先，公开搜索只接收公众号文章链接。只有明确的无结果页才表示
+搜索成功且没有命中。空响应、验证页和无法解析的页面均须保留具体原因。
 """
 
 import html as html_lib
@@ -19,7 +16,11 @@ from typing import Any, Dict, List, Optional
 from . import dates, http, relevance, websearch
 
 SOGOU_BASE = "https://weixin.sogou.com"
-ARTICLE_URL_PATTERN = r"mp\.weixin\.qq\.com/s"
+_NO_MATCH = re.compile(
+    r"(?:没有找到|未找到|没有搜到|未搜到|暂无|没有)(?:与.{0,150}?)?相关的?"
+    r"(?:搜索结果|结果|(?:微信)?(?:公众号)?文章)"
+)
+ARTICLE_URL_PATTERN = r"^https?://mp\.weixin\.qq\.com/s(?:/|\?)\S+"
 
 
 def search_wechat(
@@ -36,7 +37,7 @@ def search_wechat(
         from_date: 起始日期
         to_date: 结束日期
         depth: 搜索深度
-        api_key: 第三方搜索 API key（可选，极速数据 jisuapi）
+        api_key: 仅兼容旧调用。极速数据只检索账号，文章搜索忽略此参数。
 
     Returns:
         微信公众号文章列表
@@ -46,24 +47,19 @@ def search_wechat(
     pages = {"quick": 1, "default": 1, "deep": 2}.get(depth, 1)
 
     items: List[Dict[str, Any]] = []
-    errors: List[str] = []
-
-    if api_key:
-        items = _search_via_api(topic, limit, api_key)
-
-    if not items:
-        for page in range(1, pages + 1):
-            try:
-                page_items = _search_via_sogou(topic, page)
-            except http.HTTPError as exc:
-                errors.append(str(exc))
-                sys.stderr.write(f"[微信] 搜狗搜索失败: {exc}\n")
-                break
-            items.extend(page_items)
-            if not page_items:
-                break
-            if page < pages:
-                time.sleep(1.5)
+    failure = ""
+    for page in range(1, pages + 1):
+        try:
+            page_items = _search_via_sogou(topic, page)
+        except http.HTTPError as exc:
+            failure = str(exc)
+            sys.stderr.write(f"[微信] 搜狗搜索失败，{failure}\n")
+            break
+        if not page_items:
+            break
+        items.extend(page_items)
+        if page < pages:
+            time.sleep(1.5)
 
     if not items:
         fallback = websearch.site_search(
@@ -82,10 +78,10 @@ def search_wechat(
                 "source": f"site-search:{result.engine}",
             })
         if fallback:
-            sys.stderr.write(f"[微信] 搜狗不可用，已用公开搜索兜底获取 {len(fallback)} 条公众号文章链接。\n")
+            sys.stderr.write(f"[微信] 公开搜索兜底获取 {len(fallback)} 条公众号文章链接。\n")
 
-    if not items and errors:
-        raise http.HTTPError("微信公众号搜索失败：" + errors[0] + "；" + websearch.describe_failure("微信"))
+    if not items and failure:
+        raise http.HTTPError(f"微信公众号搜索失败，{failure}。{websearch.describe_failure('微信')}。请稍后重试。")
 
     scored = []
     for item in items:
@@ -104,42 +100,45 @@ def search_wechat(
     return scored
 
 
-def _search_via_api(topic: str, limit: int, api_key: str) -> List[Dict[str, Any]]:
-    """通过第三方 API（极速数据）搜索微信公众号文章。"""
-    items = []
-    try:
-        encoded = urllib.parse.quote(topic)
-        url = f"https://api.jisuapi.com/weixin/search?keyword={encoded}&pagenum=1&pagesize={limit}&appkey={api_key}"
-        data = http.get(url, headers=http.browser_headers(accept="json"), timeout=15, retries=1)
-        if str(data.get("status")) == "0":
-            for article in (data.get("result") or {}).get("list", []):
-                items.append({
-                    "title": article.get("name", ""),
-                    "snippet": article.get("description", ""),
-                    "url": article.get("url", ""),
-                    "source_name": article.get("weixinname", ""),
-                    "wechat_id": article.get("weixinhao", ""),
-                    "date": article.get("date"),
-                    "engagement": {},
-                    "source": "api",
-                })
-    except Exception as e:
-        sys.stderr.write(f"[微信] API 搜索失败: {e}\n")
-    return items
-
-
-def _search_via_sogou(topic: str, page: int = 1) -> List[Dict[str, Any]]:
+def _search_via_sogou(topic: str, page: int = 1, timeout: int = 15) -> List[Dict[str, Any]]:
     """通过搜狗微信搜索（单页）。"""
     params = {"type": "2", "ie": "utf8", "query": topic}
     if page > 1:
         params["page"] = str(page)
     url = f"{SOGOU_BASE}/weixin?{urllib.parse.urlencode(params)}"
-    _status, final_url, body = http.fetch(
-        url, headers=http.browser_headers(referer=f"{SOGOU_BASE}/"), timeout=15
-    )
-    if "antispider" in final_url or ("antispider" in body and "news-list" not in body):
-        raise http.HTTPError("搜狗微信触发反爬验证（antispider），请稍后再试或配置 WECHAT_API_KEY")
-    return parse_sogou_html(body)
+    try:
+        status, final_url, body = http.fetch(
+            url, headers=http.browser_headers(referer=f"{SOGOU_BASE}/"), timeout=timeout
+        )
+    except http.HTTPError as exc:
+        # A challenge can also arrive with a 403 instead of a 200 redirect.
+        if exc.body:
+            _check_challenge("", exc.body, exc.status_code)
+        raise
+
+    # Ignore URL query parameters and article text when detecting challenges.
+    path = urllib.parse.urlsplit(final_url).path.lower()
+    _check_challenge(path, "", status)
+    if not body.strip():
+        raise http.HTTPError(f"搜狗微信返回空响应（HTTP {status}）")
+    items = parse_sogou_html(body)
+    if items:
+        return items
+
+    # A search for “验证码” can itself legitimately have zero matches.
+    if _NO_MATCH.search(_clean(body).replace(" ", "")):
+        return []
+    _check_challenge("", body, status)
+    raise http.HTTPError("搜狗微信结果解析失败，页面结构可能已变更")
+
+
+def _check_challenge(path: str, body: str, status: Optional[int]) -> None:
+    if "/captcha" in path or "SourceVerifyCode" in body or "/captcha/" in body or "验证码" in body:
+        raise http.HTTPError("搜狗微信要求输入验证码，需在浏览器中人工验证", status)
+    if "/antispider" in path or "antispider" in body:
+        raise http.HTTPError("搜狗微信触发反爬验证（antispider）", status)
+    if body and http.looks_like_antibot(body):
+        raise http.HTTPError("搜狗微信返回安全验证页", status)
 
 
 def parse_sogou_html(body: str) -> List[Dict[str, Any]]:
@@ -158,8 +157,13 @@ def parse_sogou_html(body: str) -> List[Dict[str, Any]]:
         if not title_match:
             continue
         href = html_lib.unescape(title_match.group(1))
-        if href.startswith("/"):
+        if href.startswith("/link?"):
             href = SOGOU_BASE + href
+        if href.startswith(SOGOU_BASE + "/link?"):
+            if not urllib.parse.parse_qs(href.partition("?")[2]).get("url"):
+                continue
+        elif not re.match(ARTICLE_URL_PATTERN, href):
+            continue
         title = _clean(title_match.group(2))
         if not title:
             continue
