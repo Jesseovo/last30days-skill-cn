@@ -16,7 +16,8 @@ metadata:
         - ZHIHU_COOKIE
         - BILIBILI_COOKIE
         - TIKHUB_API_KEY
-        - WECHAT_API_KEY
+        - WECHAT_TIKHUB_ENABLED
+        - WECHAT_RSS_FEEDS
         - BAIDU_API_KEY
         - WEIBO_ACCESS_TOKEN
         - XIAOHONGSHU_API_BASE
@@ -157,13 +158,20 @@ Everything is optional. Settings go in `~/.config/last30days-cn/.env` (or `.clau
 WEIBO_COOKIE=          # or: login weibo
 ZHIHU_COOKIE=          # or: login zhihu
 BILIBILI_COOKIE=       # reduces Bilibili 412 risk control
-TIKHUB_API_KEY=        # Douyin
-WECHAT_API_KEY=        # WeChat public accounts (jisuapi)
+TIKHUB_API_KEY=        # Douyin and optionally WeChat
+# WECHAT_TIKHUB_ENABLED=1  # Paid WeChat search, global config or process environment only
+# WECHAT_RSS_FEEDS=Name|https://example.org/feed.xml  # Replace the default list, or use off
 BAIDU_API_KEY=         # Baidu Qianfan AI Search (Bearer key)
 XIAOHONGSHU_API_BASE=  # self-hosted xiaohongshu-mcp, auto-detected on 127.0.0.1:18060
 GITHUB_TOKEN=          # higher GitHub search limits
 LAST30DAYS_DISABLE_BROWSER=1
 ```
+
+### WeChat articles
+
+- `--search wechat` uses a local RSS archive of five technology accounts by default, then Sogou and public web search if needed. Read `source_status.wechat.notes` and report the actual scope and date range. Keep undated links separate from confirmed recent articles.
+- `--sync-wechat-rss` updates the rolling 30-day archive without paid requests. A new archive only contains articles still listed by the feeds. Regular searches refresh the archive as needed. No background task is installed.
+- Use `--wechat-tikhub` only when the user authorizes a paid WeChat query. A configured `TIKHUB_API_KEY` alone does not opt in. When enabled, TikHub runs first, with at most one page per query or two for `--deep`. Diagnostics never call the paid endpoint.
 
 ## Compliance
 

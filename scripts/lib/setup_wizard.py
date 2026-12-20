@@ -25,8 +25,9 @@ ENV_TEMPLATE = """# ============================================
 # BILIBILI_COOKIE=
 
 # --- API Key ---
-# TIKHUB_API_KEY=          # 抖音（tikhub.io）
-# WECHAT_API_KEY=          # 微信公众号（极速数据 jisuapi）
+# TIKHUB_API_KEY=          # 抖音。微信文章搜索须单独启用
+# WECHAT_TIKHUB_ENABLED=1  # 可选，按页收费。也可单次传 --wechat-tikhub
+# WECHAT_RSS_FEEDS=        # 默认 5 个科技号。填 名称|URL,名称|URL 自定义，off 关闭
 # BAIDU_API_KEY=           # 百度千帆「AI 搜索」（Bearer Key）
 # WEIBO_ACCESS_TOKEN=      # 微博开放平台
 # XIAOHONGSHU_API_BASE=    # 自部署 xiaohongshu-mcp，例如 http://127.0.0.1:18060
@@ -59,7 +60,7 @@ def run_auto_setup(config: Dict[str, Any]) -> Dict[str, Any]:
         "bilibili": True,
         "zhihu": bool(config.get("ZHIHU_COOKIE") or (browser and logins["zhihu"])),
         "douyin": bool(config.get("TIKHUB_API_KEY") or config.get("DOUYIN_API_KEY") or (browser and logins["douyin"])),
-        "wechat": True,
+        "wechat": None,  # setup does not probe the public search endpoint
         "baidu_api": env.is_baidu_api_available(config),
         "toutiao": True,
         "browser": browser,
@@ -115,7 +116,7 @@ def get_setup_status_text(results: Dict[str, Any]) -> str:
     rows = [
         ("bilibili", "B站", "免费公开接口（WBI 签名搜索）", ""),
         ("toutiao", "今日头条", "免费公开接口（资讯搜索 + 热榜）", ""),
-        ("wechat", "微信公众号", "搜狗微信公开搜索", ""),
+        ("wechat", "微信公众号", "已探测文章来源", "用 --diagnose 检查 RSS 订阅和公开搜索，TikHub 须单独启用"),
         ("weibo", "微博", "已登录/已配置", "未登录：只用热搜 + 公开搜索兜底 → login weibo"),
         ("xiaohongshu", "小红书", "已登录/MCP 可用", "未登录：只用公开搜索兜底 → login xiaohongshu"),
         ("zhihu", "知乎", "已登录/已配置 Cookie", "未登录：只用热榜 + 公开搜索兜底 → login zhihu"),

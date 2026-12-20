@@ -72,6 +72,9 @@ class RunContext:
     overseas_query: Optional[str] = None
     upstream_platforms: Sequence[str] = ()
     upstream_timeout: int = 300
+    refresh: bool = False
+    no_cache: bool = False
+    source_notes: Dict[str, List[str]] = field(default_factory=dict)
 
 
 # --- source adapters ---------------------------------------------------------
@@ -115,7 +118,8 @@ def _search_douyin(ctx: RunContext) -> List[Dict[str, Any]]:
 def _search_wechat(ctx: RunContext) -> List[Dict[str, Any]]:
     return wechat.search_wechat(
         ctx.search_topic, ctx.from_date, ctx.to_date, depth=ctx.depth,
-        api_key=ctx.config.get("WECHAT_API_KEY"),
+        config=ctx.config, refresh=ctx.refresh, no_cache=ctx.no_cache,
+        notes=ctx.source_notes.setdefault("wechat", []),
     )
 
 
@@ -347,6 +351,8 @@ def build_report(
             "elapsed": result.get("elapsed"),
             "via": result.get("via") or {},
         }
+        if ctx.source_notes.get(sid):
+            report.source_status[sid]["notes"] = list(ctx.source_notes[sid])
         if result.get("error"):
             report.source_status[sid]["error"] = result["error"]
     return report

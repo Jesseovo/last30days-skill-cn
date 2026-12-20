@@ -114,7 +114,7 @@ python scripts/last30days.py "Claude Code" --search x,youtube                   
 | Bilibili | WBI-signed search → fallback endpoint → browser | ✅ fully works | `BILIBILI_COOKIE` |
 | Zhihu | Cookie search → logged-in browser | Hot-list match + public web search | `login zhihu`, `ZHIHU_COOKIE` |
 | Douyin | TikHub API → logged-in browser | Hot-list match + public web search | `login douyin`, `TIKHUB_API_KEY` |
-| WeChat | jisuapi → Sogou WeChat search | ✅ Sogou works | `WECHAT_API_KEY` |
+| WeChat | Optional TikHub article search → RSS archive → Sogou and public search | Five tech accounts by default, limited web coverage | `WECHAT_RSS_FEEDS`, `--wechat-tikhub` |
 | Baidu | Qianfan AI Search API → web search | Web search + public web search | `BAIDU_API_KEY` |
 | Toutiao | News search + hot board | ✅ fully works | — |
 | Overseas (optional) | Hacker News / GitHub / Reddit; upstream bridge for X / YouTube / TikTok | — | `--global`, `GITHUB_TOKEN` |
@@ -122,6 +122,22 @@ python scripts/last30days.py "Claude Code" --search x,youtube                   
 "Public web search" finds a platform's public pages through search engines. It yields links and snippets only, **without reliable engagement numbers or exact dates**, and the report marks such results.
 
 ---
+
+## WeChat articles
+
+```bash
+python scripts/last30days.py "人工智能" --search wechat --days 7
+python scripts/last30days.py --sync-wechat-rss
+python scripts/last30days.py --diagnose
+```
+
+**Free by default.** Search titles and text supplied by five tech feeds from [Wechat2RSS](https://wechat2rss.xlab.app/list/all) (机器之心, 量子位, 新智元, 极客公园 and PaperWeekly). When no relevant dated article is found, try Sogou and public search on `mp.weixin.qq.com`. Check each item's `source` and the coverage and warnings in `source_status.wechat.notes`. Article pages may still require verification.
+
+**History.** First sync only sees entries still in each feed. The RSS layer refreshes feeds older than six hours. Each successful sync keeps the last 30 Beijing calendar days of titles, URLs, dates and up to 24,000 text characters per article in `wechat-rss/` under the cache directory. Reports include short excerpts. A failed refresh can reuse local records. Run `--sync-wechat-rss` periodically to build history. It exits nonzero on partial failure. No background task is installed.
+
+**Custom feeds.** Use `WECHAT_RSS_FEEDS=Name|https://example.org/a.xml,Name2|https://example.org/b.xml` to replace the defaults or set it to `off`. Entries must have a WeChat article link and date. This setting is independent of hot-board feeds. Reports are cached for 24 hours by default. Use `--refresh` to rerun a query after sync. Use `--no-cache` to bypass report and feed storage entirely.
+
+**Optional paid queries.** Configure `TIKHUB_API_KEY` and pass `--wechat-tikhub` for one run, or set `WECHAT_TIKHUB_ENABLED=1` in the process environment or global `~/.config/last30days-cn/.env`. A Douyin key alone or a project-level flag cannot opt in. When enabled, [TikHub WeChat Search V2](https://tikhub.apifox.cn/472974860e0) runs first in article mode. Each uncached query uses at most one paid page, or two with `--deep`, without automatic retries. Missing dates and request failures trigger free fallback. Diagnostics and feed sync never call the paid endpoint. The retired `WECHAT_API_KEY` is ignored because [JisuAPI](https://www.jisuapi.com/api/weixin/) searches account profiles only.
 
 ## Configuration
 
@@ -132,7 +148,6 @@ WEIBO_COOKIE=              # or: login weibo
 ZHIHU_COOKIE=              # or: login zhihu
 BILIBILI_COOKIE=
 TIKHUB_API_KEY=            # Douyin
-WECHAT_API_KEY=            # WeChat public accounts (jisuapi)
 BAIDU_API_KEY=             # Baidu Qianfan AI Search
 WEIBO_ACCESS_TOKEN=
 XIAOHONGSHU_API_BASE=      # self-hosted xiaohongshu-mcp, auto-detected on 127.0.0.1:18060

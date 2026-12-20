@@ -49,6 +49,9 @@ from lib import (  # noqa: E402
     setup_wizard,
     sources,
     trending,
+    wechat,
+    wechat_rss,
+    wechat_tikhub,
 )
 from lib import query_type as qt  # noqa: E402
 from lib.version import DISPLAY_VERSION  # noqa: E402
@@ -157,7 +160,9 @@ def _install_global_timeout(timeout_seconds: int):
 
 def _cache_sources_token(depth: str, search_sources, query_type: str, extra: str = "") -> str:
     source_part = ",".join(sorted(search_sources)) if search_sources else f"auto:{query_type}"
-    return f"v4|{depth}|{source_part}|{extra}"
+    # Old WeChat results may contain account profiles masquerading as articles.
+    version = "v4-wechat-articles" if search_sources and "wechat" in search_sources else "v4"
+    return f"{version}|{depth}|{source_part}|{extra}"
 
 
 def _save_raw_output(args, report: schema.Report) -> None:
@@ -307,6 +312,8 @@ def main():
     parser.add_argument("--days", type=int, default=30, choices=range(1, 31), metavar="N", help="回溯天数 (1-30)")
     parser.add_argument("--as-of", dest="as_of", type=str, default=None, metavar="YYYY-MM-DD", help="历史回溯：以指定日期为终点回溯 N 天")
     parser.add_argument("--diagnose", action="store_true", help="显示数据源诊断")
+    parser.add_argument("--wechat-tikhub", action="store_true", help="本次允许微信文章搜索使用 TikHub（按页计费）")
+    parser.add_argument("--sync-wechat-rss", action="store_true", help="只更新微信 RSS 订阅库，不调用付费搜索")
     parser.add_argument("--probe-browser", action="store_true", help="诊断时真实启动一次浏览器")
     parser.add_argument("--timeout", type=int, default=None, metavar="SECS", help="全局超时秒数")
     parser.add_argument("--search", type=str, default=None, metavar="SOURCES", help="逗号分隔的搜索源/分组（cn, global, all）")
@@ -333,6 +340,24 @@ def main():
         os.environ["LAST30DAYS_DEBUG"] = "1"
 
     config = env.get_config()  # also exports runtime switches from .env files
+    if args.wechat_tikhub:
+        config["WECHAT_TIKHUB_ENABLED"] = "1"
+    if args.sync_wechat_rss:
+        if args.no_cache:
+            parser.error("同步微信 RSS 需要写入本地订阅库，不能同时使用 --no-cache")
+        try:
+            feeds = wechat_rss.configured_feeds(config)
+        except ValueError as exc:
+            parser.error(str(exc))
+        if not feeds:
+            parser.error("微信 RSS 已关闭")
+        items, warnings = wechat_rss.collect(feeds, refresh=True)
+        summary = wechat_rss.coverage(items, feeds)
+        if args.emit == "json":
+            print(json.dumps({"summary": summary, "count": len(items), "warnings": warnings}, ensure_ascii=False))
+        else:
+            print("\n".join([summary] + warnings))
+        sys.exit(0 if items and not warnings else 1)
     if args.no_browser:
         os.environ["LAST30DAYS_DISABLE_BROWSER"] = "1"
 
@@ -340,7 +365,11 @@ def main():
         print("错误: 不能同时使用 --quick 和 --deep", file=sys.stderr)
         sys.exit(1)
     depth = "quick" if args.quick else ("deep" if args.deep else "default")
-    timeouts = TIMEOUT_PROFILES[depth]
+    timeouts = dict(TIMEOUT_PROFILES[depth])
+    # Allow the RSS refresh and the bounded paid requests to finish before fallback.
+    timeouts["wechat_future"] += 20
+    if wechat_tikhub.enabled(config) and config.get("TIKHUB_API_KEY"):
+        timeouts["wechat_future"] += wechat_tikhub.TIMEOUT * (2 if depth == "deep" else 1)
 
     # --- login ---------------------------------------------------------------
     if not args.literal_topic and words and words[0].lower() in LOGIN_WORDS:
@@ -393,9 +422,11 @@ def main():
         global_timeout = max(global_timeout, upstream_timeout + 90)
     _install_global_timeout(global_timeout)
 
+    extra = f"{overseas_query or ''}|{','.join(upstream_platforms)}"
+    if "wechat" in active:
+        extra += "|" + wechat.cache_variant(config)
     cache_key = cache.get_cache_key(
-        args.topic, from_date, to_date,
-        _cache_sources_token(depth, set(active), query_type, f"{overseas_query or ''}|{','.join(upstream_platforms)}"),
+        args.topic, from_date, to_date, _cache_sources_token(depth, set(active), query_type, extra),
     )
 
     sys.stderr.write(f"正在搜索: {args.topic}\n")
@@ -431,6 +462,8 @@ def main():
         overseas_query=overseas_query,
         upstream_platforms=tuple(upstream_platforms),
         upstream_timeout=upstream_timeout,
+        refresh=args.refresh,
+        no_cache=args.no_cache,
     )
     raw_results = pipeline.run_sources(ctx, active, timeouts)
 

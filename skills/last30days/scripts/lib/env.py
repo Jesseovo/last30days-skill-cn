@@ -49,8 +49,8 @@ CONFIG_KEYS = (
     "ZHIHU_COOKIE",
     "BILIBILI_COOKIE",
     "TIKHUB_API_KEY",
+    "WECHAT_RSS_FEEDS",
     "DOUYIN_API_KEY",
-    "WECHAT_API_KEY",
     "BAIDU_API_KEY",
     "BAIDU_SECRET_KEY",
     "TOUTIAO_API_KEY",
@@ -159,6 +159,15 @@ def get_config() -> Dict[str, Any]:
     for key in CONFIG_KEYS:
         config[key] = os.environ.get(key) or merged_env.get(key)
 
+    # A checkout's project file must not silently opt a user's paid account in.
+    config["WECHAT_TIKHUB_ENABLED"] = (
+        os.environ.get("WECHAT_TIKHUB_ENABLED") or file_env.get("WECHAT_TIKHUB_ENABLED")
+    )
+
+    # Only retain the presence of the retired account-search key for diagnostics.
+    if os.environ.get("WECHAT_API_KEY") or merged_env.get("WECHAT_API_KEY"):
+        config["_LEGACY_WECHAT_KEY"] = True
+
     if project_env_path:
         config["_CONFIG_SOURCE"] = f"project:{project_env_path}"
     elif CONFIG_FILE and CONFIG_FILE.exists():
@@ -265,7 +274,8 @@ def is_douyin_available(config: Dict[str, Any]) -> bool:
 
 
 def is_wechat_available(config: Dict[str, Any]) -> bool:
-    return bool(config.get("WECHAT_API_KEY"))
+    """Public article search can be attempted without credentials."""
+    return True
 
 
 def is_baidu_api_available(config: Dict[str, Any]) -> bool:
@@ -341,9 +351,22 @@ def probe_weibo_hot(timeout: int = 6) -> bool:
     return _probe(lambda: weibo.fetch_hot(5))
 
 
+def probe_wechat_status(timeout: int = 10) -> Tuple[bool, str]:
+    """Keep adapter errors intact. A challenge or a network error cannot verify search."""
+    from . import http, wechat
+    try:
+        items = wechat._search_via_sogou("AI", 1, timeout=timeout)
+    except http.HTTPError as exc:
+        return False, str(exc)
+    except Exception as exc:
+        return False, f"搜狗微信探测异常（{type(exc).__name__}）"
+    if not items:
+        return False, "搜狗微信探测词未命中文章"
+    return True, "搜狗微信公开搜索可用"
+
+
 def probe_wechat(timeout: int = 10) -> bool:
-    from . import wechat
-    return _probe(lambda: wechat._search_via_sogou("AI", 1))
+    return probe_wechat_status(timeout)[0]
 
 
 def _all_source_ids() -> List[str]:
@@ -386,7 +409,6 @@ def get_missing_keys(config: Dict[str, Any]) -> str:
     if (
         is_weibo_available(config)
         or is_douyin_available(config)
-        or is_wechat_available(config)
         or is_baidu_api_available(config)
         or bool(config.get("ZHIHU_COOKIE"))
     ):
@@ -398,8 +420,6 @@ def get_missing_keys(config: Dict[str, Any]) -> str:
         lines.append("ZHIHU_COOKIE")
     if not (config.get("TIKHUB_API_KEY") or config.get("DOUYIN_API_KEY")):
         lines.append("TIKHUB_API_KEY 或 DOUYIN_API_KEY")
-    if not config.get("WECHAT_API_KEY"):
-        lines.append("WECHAT_API_KEY")
     if not config.get("BAIDU_API_KEY"):
         lines.append("BAIDU_API_KEY")
     return "未配置：" + "；".join(lines)

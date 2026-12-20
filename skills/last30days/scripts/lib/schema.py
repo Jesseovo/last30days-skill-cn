@@ -281,7 +281,7 @@ class DouyinItem:
 
 @dataclass
 class WechatItem:
-    """Normalized WeChat (微信) public account / article search item."""
+    """Normalized article from a WeChat public account."""
     id: str
     title: str
     snippet: str
@@ -295,6 +295,7 @@ class WechatItem:
     subs: SubScores = field(default_factory=SubScores)
     score: int = 0
     cross_refs: List[str] = field(default_factory=list)
+    source: str = ""
 
     def to_dict(self) -> Dict[str, Any]:
         return _common_tail(self, {
@@ -304,6 +305,7 @@ class WechatItem:
             'url': self.url,
             'source_name': self.source_name,
             'wechat_id': self.wechat_id,
+            'source': self.source,
             'date': self.date,
             'date_confidence': self.date_confidence,
             'relevance': self.relevance,
