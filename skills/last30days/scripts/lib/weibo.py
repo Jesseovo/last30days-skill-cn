@@ -21,7 +21,7 @@ import urllib.parse
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
 
-from . import dates, http, relevance, websearch
+from . import apify_source, dates, http, relevance, websearch
 
 MOBILE_SEARCH_URL = "https://m.weibo.cn/api/container/getIndex"
 HOT_SEARCH_URL = "https://weibo.com/ajax/side/hotSearch"
@@ -38,6 +38,7 @@ class WeiboLoginRequired(Exception):
     """m.weibo.cn answered ok=-100 (redirect to login)."""
 
 
+@apify_source.limit_direct_call("weibo")
 def search_weibo(
     topic: str,
     from_date: str,
@@ -45,6 +46,7 @@ def search_weibo(
     depth: str = "default",
     token: Optional[str] = None,
     cookie: Optional[str] = None,
+    apify_token: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     """搜索微博内容。
 
@@ -101,6 +103,10 @@ def search_weibo(
             login_required = True
         except Exception as e:
             http.log(f"[微博] 匿名接口失败: {e}")
+
+    if not items and apify_token:
+        from . import apify_source
+        items = apify_source.search_weibo(topic, limit, apify_token)
 
     if not items:
         hot = _search_hot_related(topic)

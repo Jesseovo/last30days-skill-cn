@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from typing import Any, Dict, List
 
-from . import crawler_bridge, env, upstream_bridge, websearch, wechat_rss, wechat_tikhub
+from . import apify_source, crawler_bridge, env, upstream_bridge, websearch, wechat_rss, wechat_tikhub
 from .version import DISPLAY_VERSION
 
 INSTALL_PLAYWRIGHT = "python -m pip install playwright && python -m playwright install chromium"
@@ -65,6 +65,9 @@ def build_report(config: Dict[str, Any], probe_browser: bool = False) -> Dict[st
     if weibo_cred or weibo_browser:
         records.append(_record("weibo", "微博", "ok", True,
                                "已配置 WEIBO_COOKIE/Token 或浏览器已登录微博，可全文搜索"))
+    elif apify_source.token_from_config(config):
+        records.append(_record("weibo", "微博", "ok", True,
+                               "已配置 APIFY_TOKEN；登录态无结果时使用 Apify 免登录搜索，诊断不发起计费请求"))
     else:
         records.append(_record(
             "weibo", "微博", "warn", hot_ok,
@@ -111,6 +114,9 @@ def build_report(config: Dict[str, Any], probe_browser: bool = False) -> Dict[st
         ))
     elif has_playwright and logins.get("zhihu"):
         records.append(_record("zhihu", "知乎", "ok", True, "浏览器已保存知乎登录态"))
+    elif apify_source.token_from_config(config):
+        records.append(_record("zhihu", "知乎", "ok", True,
+                               "已配置 APIFY_TOKEN；登录态无结果时使用 Apify 免登录搜索，诊断不发起计费请求"))
     else:
         records.append(_record(
             "zhihu", "知乎", "warn", True,
@@ -124,6 +130,9 @@ def build_report(config: Dict[str, Any], probe_browser: bool = False) -> Dict[st
         records.append(_record("douyin", "抖音", "ok", True, "已配置 TikHub API"))
     elif has_playwright and logins.get("douyin"):
         records.append(_record("douyin", "抖音", "ok", True, "浏览器已保存抖音登录态（页面自行签名）"))
+    elif apify_source.token_from_config(config):
+        records.append(_record("douyin", "抖音", "ok", True,
+                               "已配置 APIFY_TOKEN；TikHub 与登录态无结果时使用 Apify 免登录搜索，诊断不发起计费请求"))
     else:
         records.append(_record(
             "douyin", "抖音", "warn", True,

@@ -18,7 +18,7 @@ import urllib.parse
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from . import dates, http, relevance, websearch
+from . import apify_source, dates, http, relevance, websearch
 
 HOT_LIST_URL = (
     "https://www.douyin.com/aweme/v1/web/hot/search/list/"
@@ -31,12 +31,14 @@ LOGIN_HINT = (
 )
 
 
+@apify_source.limit_direct_call("douyin")
 def search_douyin(
     topic: str,
     from_date: str,
     to_date: str,
     depth: str = "default",
     token: Optional[str] = None,
+    apify_token: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     """搜索抖音视频。
 
@@ -71,6 +73,11 @@ def search_douyin(
                     sys.stderr.write(f"[抖音] 爬虫模式获取 {len(items)} 条结果\n")
         except Exception as e:
             sys.stderr.write(f"[抖音] 爬虫模式失败: {e}\n")
+
+    if not items and apify_token:
+        from . import apify_source
+        attempted.append("Apify")
+        items = apify_source.search_douyin(topic, limit, apify_token, from_date, to_date)
 
     if not items:
         attempted.append("热榜/公开搜索")
