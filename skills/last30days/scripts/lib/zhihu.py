@@ -16,7 +16,7 @@ import sys
 import urllib.parse
 from typing import Any, Dict, List, Optional
 
-from . import dates, http, relevance, websearch
+from . import apify_source, dates, http, relevance, websearch
 
 SEARCH_URL = "https://www.zhihu.com/api/v4/search_v3"
 HOT_LIST_URLS = (
@@ -30,12 +30,14 @@ LOGIN_HINT = (
 )
 
 
+@apify_source.limit_direct_call("zhihu")
 def search_zhihu(
     topic: str,
     from_date: str,
     to_date: str,
     depth: str = "default",
     cookie: Optional[str] = None,
+    apify_token: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     """搜索知乎内容。
 
@@ -70,6 +72,11 @@ def search_zhihu(
                     sys.stderr.write(f"[知乎] 爬虫模式获取 {len(items)} 条结果\n")
         except Exception as e:
             sys.stderr.write(f"[知乎] 爬虫模式失败: {e}\n")
+
+    if not items and apify_token:
+        from . import apify_source
+        attempted.append("Apify")
+        items = apify_source.search_zhihu(topic, limit, apify_token)
 
     if depth != "quick":
         hot_items = _search_hot_related(topic)

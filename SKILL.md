@@ -22,6 +22,7 @@ metadata:
         - WEIBO_ACCESS_TOKEN
         - XIAOHONGSHU_API_BASE
         - GITHUB_TOKEN
+        - APIFY_TOKEN
       bins:
         - python3
     files:
@@ -136,6 +137,8 @@ python {{SKILL_DIR}}/scripts/last30days.py --diagnose --emit json
 python {{SKILL_DIR}}/scripts/last30days.py setup                 # first-time setup + .env template
 ```
 
+- Optional: with `APIFY_TOKEN` set, Weibo, Zhihu and Douyin try one paid Apify keyword search when their logged-in paths found nothing, before falling back to hot lists and public web search. Without it nothing changes. Only mention this option if the user asks about login-free alternatives.
+
 - `login <platform>` opens a visible browser for **the user** to scan a QR code or sign in. Don't run it on their behalf unless they ask, and never ask for or handle passwords. On machines without a display, the user can paste their own cookie with `--cookie`.
 - The browser path needs `python -m pip install playwright && python -m playwright install chromium`.
 - **Old computers** (e.g. macOS Catalina, where Playwright's Chromium won't start): set `LAST30DAYS_BROWSER_PATH` to a Chrome/Chromium the system can run, or `LAST30DAYS_BROWSER_CHANNEL=chrome`. You can also skip the browser entirely with `--no-browser` / `LAST30DAYS_DISABLE_BROWSER=1`. A failed launch switches the run to browserless mode automatically, with that same advice.
@@ -164,6 +167,7 @@ TIKHUB_API_KEY=        # Douyin and optionally WeChat
 BAIDU_API_KEY=         # Baidu Qianfan AI Search (Bearer key)
 XIAOHONGSHU_API_BASE=  # self-hosted xiaohongshu-mcp, auto-detected on 127.0.0.1:18060
 GITHUB_TOKEN=          # higher GitHub search limits
+# APIFY_TOKEN=         # optional, paid per record: no-login search for Weibo / Zhihu / Douyin
 LAST30DAYS_DISABLE_BROWSER=1
 ```
 

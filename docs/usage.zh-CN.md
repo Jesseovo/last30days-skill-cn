@@ -138,11 +138,11 @@ python scripts/last30days.py "Claude Code" --search x,youtube                   
 
 | 平台 | 数据路径（按顺序尝试） | 不登录 / 不配置时 | 可选配置 |
 |---|---|---|---|
-| 🔴 微博 | 开放平台 API → 登录 Cookie 搜索 → 登录态浏览器 | 热搜榜匹配 + 公开搜索 | `login weibo`、`WEIBO_COOKIE`、`WEIBO_ACCESS_TOKEN` |
+| 🔴 微博 | 开放平台 API → 登录 Cookie 搜索 → 登录态浏览器 → 可选 Apify | 热搜榜匹配 + 公开搜索 | `login weibo`、`WEIBO_COOKIE`、`WEIBO_ACCESS_TOKEN`、`APIFY_TOKEN` |
 | 📕 小红书 | xiaohongshu-mcp → 登录态浏览器 | 公开搜索（仅笔记链接） | `login xiaohongshu`、`XIAOHONGSHU_API_BASE` |
 | 📺 B站 | WBI 签名搜索 → 备用接口 → 浏览器 | ✅ 完整可用 | `BILIBILI_COOKIE` |
-| 💬 知乎 | Cookie 搜索 → 登录态浏览器 | 热榜匹配 + 公开搜索 | `login zhihu`、`ZHIHU_COOKIE` |
-| 🎵 抖音 | TikHub API → 登录态浏览器 | 热榜匹配 + 公开搜索 | `login douyin`、`TIKHUB_API_KEY` |
+| 💬 知乎 | Cookie 搜索 → 登录态浏览器 → 可选 Apify | 热榜匹配 + 公开搜索 | `login zhihu`、`ZHIHU_COOKIE`、`APIFY_TOKEN` |
+| 🎵 抖音 | TikHub API → 登录态浏览器 → 可选 Apify | 热榜匹配 + 公开搜索 | `login douyin`、`TIKHUB_API_KEY`、`APIFY_TOKEN` |
 | 💚 微信公众号 | 可选 TikHub 文章检索 → RSS 订阅库 → 搜狗与公开搜索 | 默认 5 个科技号，公开搜索覆盖有限 | `WECHAT_RSS_FEEDS`、`--wechat-tikhub` |
 | 🔵 百度 | 千帆 AI 搜索 API → 网页搜索 | 网页搜索 + 公开搜索 | `BAIDU_API_KEY` |
 | 📰 今日头条 | 资讯搜索 + 热榜 | ✅ 完整可用 | — |
@@ -165,6 +165,17 @@ python scripts/last30days.py --diagnose
 **积累历史。** 首次同步只能获取订阅源当前列出的文章。进入 RSS 检索时，超过 6 小时的订阅会更新。每次成功同步按北京时间保留最近 30 个自然日的标题、原文链接、日期和每篇最多 24,000 个字符的可检索文本。报告只展示短摘要。文件在缓存目录的 `wechat-rss/` 下。单个源更新失败时，仍会查询本地有效记录并标注原因。可定期运行 `--sync-wechat-rss`，不会自动安装后台任务。部分同步失败时命令返回非零退出码。
 
 **替换订阅。** 在环境或配置文件中填写 `WECHAT_RSS_FEEDS=名称|https://example.org/a.xml,名称二|https://example.org/b.xml`。仅接收含微信文章链接和日期的 RSS 或 Atom 条目。填 `off` 可关闭。此设置与热榜的 `LAST30DAYS_HOT_FEEDS` 独立。报告缓存默认 24 小时，同步后可用 `--refresh` 重新查询。`--no-cache` 跳过报告和订阅库的读写，只查当前在线数据。
+
+### 微博、知乎、抖音的可选 Apify 搜索
+
+配置 `APIFY_TOKEN`（也接受 `APIFY_API_TOKEN`）后，微博、知乎、抖音在登录态路径（Cookie、浏览器登录态；抖音还包括 TikHub）没有拿到结果时，会各发起一次 Apify 关键词搜索，不再直接退到热榜匹配和公开搜索。不配置时，三个平台的行为与原来完全相同。
+
+- 使用的数据源：微博 [khadinakbar/weibo-scraper](https://apify.com/khadinakbar/weibo-scraper)（`searchPosts`）、知乎 [khadinakbar/zhihu-scraper](https://apify.com/khadinakbar/zhihu-scraper)（`search`）、抖音 [khadinakbar/douyin-search-scraper](https://apify.com/khadinakbar/douyin-search-scraper)。
+- 不需要平台登录或 Cookie。结果带原文链接、发布日期和互动数，JSON 中 `source` 为 `apify`。缺少的互动数记为未知，不会补零。
+- 按保存的条数计费，每次检索每个平台最多 1 次请求，条数上限与该平台当前深度一致（抖音至少 2 条）。不自动重试。运行超时时间按该平台剩余时间设置，最长 60 秒；剩余时间不足时不发起请求。请求失败或没有结果时，继续走原有的热榜和公开搜索兜底。
+- 抖音按时间窗筛选：7 天以内用近一周，其余用近 30 天。
+- `--diagnose` 只显示是否已配置，不发起计费请求。报告缓存会区分是否配置了 Apify。
+- 小红书暂不包含在这条路径中。
 
 **可选付费搜索。** 配置 `TIKHUB_API_KEY` 后，单次查询可运行以下命令。
 
@@ -190,6 +201,7 @@ BAIDU_API_KEY=           # 百度千帆「AI 搜索」
 WEIBO_ACCESS_TOKEN=      # 微博开放平台
 XIAOHONGSHU_API_BASE=    # 自部署的 xiaohongshu-mcp，默认自动探测 127.0.0.1:18060
 GITHUB_TOKEN=            # 海外 GitHub 源
+APIFY_TOKEN=             # 可选，按条收费：微博 / 知乎 / 抖音的免登录搜索
 
 # 运行开关
 LAST30DAYS_DISABLE_BROWSER=1     # 不使用浏览器

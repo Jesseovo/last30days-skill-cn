@@ -109,11 +109,11 @@ python scripts/last30days.py "Claude Code" --search x,youtube                   
 
 | Platform | Data paths (in order) | Without login / config | Optional config |
 |---|---|---|---|
-| Weibo | Open API → login-cookie search → logged-in browser | Hot-search match + public web search | `login weibo`, `WEIBO_COOKIE`, `WEIBO_ACCESS_TOKEN` |
+| Weibo | Open API → login-cookie search → logged-in browser → optional Apify | Hot-search match + public web search | `login weibo`, `WEIBO_COOKIE`, `WEIBO_ACCESS_TOKEN`, `APIFY_TOKEN` |
 | Xiaohongshu | xiaohongshu-mcp → logged-in browser | Public web search (note links only) | `login xiaohongshu`, `XIAOHONGSHU_API_BASE` |
 | Bilibili | WBI-signed search → fallback endpoint → browser | ✅ fully works | `BILIBILI_COOKIE` |
-| Zhihu | Cookie search → logged-in browser | Hot-list match + public web search | `login zhihu`, `ZHIHU_COOKIE` |
-| Douyin | TikHub API → logged-in browser | Hot-list match + public web search | `login douyin`, `TIKHUB_API_KEY` |
+| Zhihu | Cookie search → logged-in browser → optional Apify | Hot-list match + public web search | `login zhihu`, `ZHIHU_COOKIE`, `APIFY_TOKEN` |
+| Douyin | TikHub API → logged-in browser → optional Apify | Hot-list match + public web search | `login douyin`, `TIKHUB_API_KEY`, `APIFY_TOKEN` |
 | WeChat | Optional TikHub article search → RSS archive → Sogou and public search | Five tech accounts by default, limited web coverage | `WECHAT_RSS_FEEDS`, `--wechat-tikhub` |
 | Baidu | Qianfan AI Search API → web search | Web search + public web search | `BAIDU_API_KEY` |
 | Toutiao | News search + hot board | ✅ fully works | — |
@@ -136,6 +136,17 @@ python scripts/last30days.py --diagnose
 **History.** First sync only sees entries still in each feed. The RSS layer refreshes feeds older than six hours. Each successful sync keeps the last 30 Beijing calendar days of titles, URLs, dates and up to 24,000 text characters per article in `wechat-rss/` under the cache directory. Reports include short excerpts. A failed refresh can reuse local records. Run `--sync-wechat-rss` periodically to build history. It exits nonzero on partial failure. No background task is installed.
 
 **Custom feeds.** Use `WECHAT_RSS_FEEDS=Name|https://example.org/a.xml,Name2|https://example.org/b.xml` to replace the defaults or set it to `off`. Entries must have a WeChat article link and date. This setting is independent of hot-board feeds. Reports are cached for 24 hours by default. Use `--refresh` to rerun a query after sync. Use `--no-cache` to bypass report and feed storage entirely.
+
+### Optional Apify search for Weibo, Zhihu and Douyin
+
+When `APIFY_TOKEN` (or `APIFY_API_TOKEN`) is set, Weibo, Zhihu and Douyin each make one Apify keyword search if their logged-in paths (cookies, logged-in browser, plus TikHub for Douyin) returned nothing, instead of going straight to hot-list matches and public web search. Without the token, all three platforms behave exactly as before.
+
+- Sources: Weibo [khadinakbar/weibo-scraper](https://apify.com/khadinakbar/weibo-scraper) (`searchPosts`), Zhihu [khadinakbar/zhihu-scraper](https://apify.com/khadinakbar/zhihu-scraper) (`search`), Douyin [khadinakbar/douyin-search-scraper](https://apify.com/khadinakbar/douyin-search-scraper).
+- No platform login or cookie is needed. Results carry the original link, publish date and engagement counts, and are marked `source: apify` in JSON. Missing counts stay unknown.
+- Billed per saved record. At most one request per platform per search, capped at that platform's limit for the current depth (Douyin at least 2). No automatic retries. The run timeout is based on the time left for that platform, up to 60 seconds; if too little time remains, no request is made. If the request fails or returns nothing, the existing hot-list and public-search fallbacks continue.
+- Douyin is filtered to the time window: the past week for windows of 7 days or less, otherwise the past 30 days.
+- `--diagnose` only reports whether the token is set and never makes a billed request. The report cache distinguishes whether Apify is configured.
+- Xiaohongshu is not part of this path yet.
 
 **Optional paid queries.** Configure `TIKHUB_API_KEY` and pass `--wechat-tikhub` for one run, or set `WECHAT_TIKHUB_ENABLED=1` in the process environment or global `~/.config/last30days-cn/.env`. A Douyin key alone or a project-level flag cannot opt in. When enabled, [TikHub WeChat Search V2](https://tikhub.apifox.cn/472974860e0) runs first in article mode. Each uncached query uses at most one paid page, or two with `--deep`, without automatic retries. Missing dates and request failures trigger free fallback. Diagnostics and feed sync never call the paid endpoint. The retired `WECHAT_API_KEY` is ignored because [JisuAPI](https://www.jisuapi.com/api/weixin/) searches account profiles only.
 

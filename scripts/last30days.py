@@ -29,6 +29,7 @@ import json
 import os
 import signal
 import sys
+import time
 import threading
 from datetime import datetime
 from pathlib import Path
@@ -52,6 +53,7 @@ from lib import (  # noqa: E402
     wechat,
     wechat_rss,
     wechat_tikhub,
+    apify_source,
 )
 from lib import query_type as qt  # noqa: E402
 from lib.version import DISPLAY_VERSION  # noqa: E402
@@ -421,10 +423,13 @@ def main():
     if "upstream" in active and not args.timeout:
         global_timeout = max(global_timeout, upstream_timeout + 90)
     _install_global_timeout(global_timeout)
+    global_deadline = time.monotonic() + global_timeout if global_timeout and global_timeout > 0 else None
 
     extra = f"{overseas_query or ''}|{','.join(upstream_platforms)}"
     if "wechat" in active:
         extra += "|" + wechat.cache_variant(config)
+    if any(sid in ("weibo", "zhihu", "douyin") for sid in active):
+        extra += "|apify-" + str(bool(apify_source.token_from_config(config)))
     cache_key = cache.get_cache_key(
         args.topic, from_date, to_date, _cache_sources_token(depth, set(active), query_type, extra),
     )
@@ -464,6 +469,7 @@ def main():
         upstream_timeout=upstream_timeout,
         refresh=args.refresh,
         no_cache=args.no_cache,
+        deadline=global_deadline,
     )
     raw_results = pipeline.run_sources(ctx, active, timeouts)
 

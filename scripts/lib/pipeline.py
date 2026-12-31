@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Sequence, Set
 
 from . import (
+    apify_source,
     baidu,
     bilibili,
     cluster,
@@ -75,6 +76,7 @@ class RunContext:
     refresh: bool = False
     no_cache: bool = False
     source_notes: Dict[str, List[str]] = field(default_factory=dict)
+    deadline: Optional[float] = None
 
 
 # --- source adapters ---------------------------------------------------------
@@ -83,6 +85,7 @@ def _search_weibo(ctx: RunContext) -> List[Dict[str, Any]]:
     return weibo.search_weibo(
         ctx.search_topic, ctx.from_date, ctx.to_date, depth=ctx.depth,
         token=ctx.config.get("WEIBO_ACCESS_TOKEN"), cookie=ctx.config.get("WEIBO_COOKIE"),
+        apify_token=apify_source.token_from_config(ctx.config),
     )
 
 
@@ -105,6 +108,7 @@ def _search_zhihu(ctx: RunContext) -> List[Dict[str, Any]]:
     return zhihu.search_zhihu(
         ctx.search_topic, ctx.from_date, ctx.to_date, depth=ctx.depth,
         cookie=ctx.config.get("ZHIHU_COOKIE"),
+        apify_token=apify_source.token_from_config(ctx.config),
     )
 
 
@@ -112,6 +116,7 @@ def _search_douyin(ctx: RunContext) -> List[Dict[str, Any]]:
     return douyin.search_douyin(
         ctx.search_topic, ctx.from_date, ctx.to_date, depth=ctx.depth,
         token=ctx.config.get("TIKHUB_API_KEY") or ctx.config.get("DOUYIN_API_KEY"),
+        apify_token=apify_source.token_from_config(ctx.config),
     )
 
 
@@ -257,7 +262,15 @@ def run_sources(
         def worker(sid=sid, box=box):
             t0 = time.monotonic()
             try:
-                box["items"] = SEARCHERS[sid](ctx) or []
+                if sid in ("weibo", "zhihu", "douyin") and apify_source.token_from_config(ctx.config):
+                    limit = timeouts.get(f"{sid}_future", timeouts.get("future", 60))
+                    at = started + limit
+                    if ctx.deadline is not None:
+                        at = min(at, ctx.deadline)
+                    with apify_source.deadline(at):
+                        box["items"] = SEARCHERS[sid](ctx) or []
+                else:
+                    box["items"] = SEARCHERS[sid](ctx) or []
                 box["error"] = None
             except Exception as exc:  # each source fails independently
                 box["items"] = []
